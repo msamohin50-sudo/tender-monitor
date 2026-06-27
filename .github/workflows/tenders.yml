@@ -1,0 +1,35 @@
+name: Tender monitor (поддоны)
+
+on:
+  schedule:
+    - cron: '0 * * * *'   # каждый час (UTC). Меняй частоту тут.
+  workflow_dispatch:        # кнопка ручного запуска
+
+permissions:
+  contents: write           # чтобы коммитить seen.json
+
+concurrency:
+  group: tender-monitor
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests
+      - name: Run monitor
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT:  ${{ secrets.TG_CHAT }}
+        run: python tender_monitor.py
+      - name: Save state
+        run: |
+          git config user.name  "tender-bot"
+          git config user.email "tender-bot@users.noreply.github.com"
+          git add seen.json
+          git commit -m "update seen" || echo "no changes"
+          git push || echo "push skipped"
